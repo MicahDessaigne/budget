@@ -47,6 +47,16 @@ main{max-width:560px;margin:auto;padding:6px 16px calc(100px + env(safe-area-ins
 .dot{display:inline-block;width:7px;height:7px;border-radius:50%}
 .dot.spend{background:var(--spend)}.dot.earn{background:var(--earn)}.dot.give{background:var(--give)}
 
+/* alerts */
+.alertlist{margin-bottom:14px}
+.alert{justify-content:flex-start;align-items:stretch;gap:12px}
+.alert .abar{width:4px;border-radius:2px;background:var(--a);flex:none}
+.alert b{display:block;font-size:15px;font-weight:600}
+.alert small{margin-top:1px}
+.alert.danger{--a:var(--spend)}
+.alert.warn{--a:#ff9f0a}
+.alert.good{--a:var(--earn)}
+
 /* Apple-Calendar-style month */
 #calwrap{margin:0 -4px 6px}
 .week,.grid{display:grid;grid-template-columns:repeat(7,1fr)}
