@@ -1,12 +1,16 @@
 const $ = s => document.querySelector(s);
 const KEY = 'budget-v1';
-let db = JSON.parse(localStorage.getItem(KEY) || '{"income":{},"entries":{},"theme":"auto","cur":"€","budget":0}');
+let db = JSON.parse(localStorage.getItem(KEY) || '{}');
+db = Object.assign({income:{}, entries:{}, theme:'auto', cur:'€', budget:0}, db);
 const save = () => localStorage.setItem(KEY, JSON.stringify(db));
 let view = new Date(); view.setDate(1);
-let selected = null, type = 'expense', tab = 'cal';
+let selected = null, type = 'expense', tab = 'cal', metric = 'expense';
 
 const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const NAME = {expense:'Spent', income:'Earned', give:'Given'};
+const COLOR = {expense:'var(--spend)', income:'var(--earn)', give:'var(--give)'};
 const ym = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+const ymk = (y,m) => `${y}-${String(m+1).padStart(2,'0')}`;
 const ymd = (y,m,d) => `${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
 const keyOf = d => ymd(d.getFullYear(), d.getMonth(), d.getDate());
 const money = n => `${db.cur}${(Math.round(n*100)/100).toLocaleString('en-US',{minimumFractionDigits:0,maximumFractionDigits:2})}`;
@@ -15,50 +19,47 @@ const money = n => `${db.cur}${(Math.round(n*100)/100).toLocaleString('en-US',{m
 function applyTheme(){
   const dark = db.theme==='dark' || (db.theme==='auto' && matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  document.querySelector('meta[name=theme-color]').content = dark ? '#000000' : '#f2f2f7';
   document.querySelectorAll('#themeSeg button').forEach(b => b.classList.toggle('on', b.dataset.theme===db.theme));
 }
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
 
 /* ---------- data helpers ---------- */
-const spentOn = k => (db.entries[k]||[]).filter(e=>e.type==='expense').reduce((a,e)=>a+e.amt,0);
+const sumOn = (k, t) => (db.entries[k]||[]).filter(e=>e.type===t).reduce((a,e)=>a+e.amt,0);
 
-function monthSpent(y, m, upTo = 31){
+// Month total for one type. For "income", the monthly salary you set is included.
+function monthSum(y, m, t, upTo = 31){
   const n = Math.min(upTo, new Date(y,m+1,0).getDate());
-  let s = 0; for(let d=1; d<=n; d++) s += spentOn(ymd(y,m,d));
+  let s = t==='income' ? (+db.income[ymk(y,m)]||0) : 0;
+  for(let d=1; d<=n; d++) s += sumOn(ymd(y,m,d), t);
   return s;
 }
-function monthIncome(y, m){
-  const k = `${y}-${String(m+1).padStart(2,'0')}`;
-  let extra = 0;
-  for(let d=1; d<=new Date(y,m+1,0).getDate(); d++)
-    (db.entries[ymd(y,m,d)]||[]).forEach(e => { if(e.type==='income') extra += e.amt; });
-  return (+db.income[k]||0) + extra;
-}
-function sumDays(start, n){
+function sumDays(start, n, t){
   let s = 0;
-  for(let i=0; i<n; i++){ const d = new Date(start); d.setDate(start.getDate()+i); s += spentOn(keyOf(d)); }
+  for(let i=0; i<n; i++){ const d = new Date(start); d.setDate(start.getDate()+i); s += sumOn(keyOf(d), t); }
   return s;
 }
 
 /* ---------- calendar ---------- */
 function renderCal(){
   const y = view.getFullYear(), m = view.getMonth();
-  const spent = monthSpent(y,m), income = monthIncome(y,m);
-  $('#sumIncome').textContent = money(income);
-  $('#sumSpent').textContent = money(spent);
-  $('#sumLeft').textContent = money(income - spent);
+  const inc = monthSum(y,m,'income'), sp = monthSum(y,m,'expense'), gv = monthSum(y,m,'give');
+  $('#sumLeft').textContent = money(inc - sp - gv);
+  $('#sumIncome').textContent = money(inc);
+  $('#sumSpent').textContent = money(sp);
+  $('#sumGive').textContent = money(gv);
 
   const offset = (new Date(y,m,1).getDay()+6)%7;
   const days = new Date(y,m+1,0).getDate();
   const today = new Date();
   let html = '<span class="day empty"></span>'.repeat(offset);
   for(let d=1; d<=days; d++){
-    const list = db.entries[ymd(y,m,d)]||[];
-    const sp = list.filter(e=>e.type==='expense').reduce((a,e)=>a+e.amt,0);
-    const inc = list.filter(e=>e.type==='income').reduce((a,e)=>a+e.amt,0);
+    const k = ymd(y,m,d);
+    const s = sumOn(k,'expense'), i = sumOn(k,'income'), g = sumOn(k,'give');
     const isToday = today.getFullYear()===y && today.getMonth()===m && today.getDate()===d;
     html += `<button class="day ${isToday?'today':''}" data-d="${d}"><span class="n">${d}</span>
-      ${sp?`<span class="amt">−${Math.round(sp)}</span>`:''}${inc?`<span class="inc">+${Math.round(inc)}</span>`:''}</button>`;
+      <span class="amt">${s?Math.round(s):''}</span>
+      <span class="dots">${i?'<i style="background:var(--earn)"></i>':''}${g?'<i style="background:var(--give)"></i>':''}</span></button>`;
   }
   $('#grid').innerHTML = html;
 }
@@ -71,13 +72,17 @@ function openDay(d){
 }
 function renderEntries(){
   const list = db.entries[selected]||[];
-  $('#entries').innerHTML = list.map((e,i)=>`<li><div>${e.note||(e.type==='expense'?'Expense':'Income')}
-    <small>${e.type==='expense'?'Spent':'Earned'}</small></div>
-    <div><b style="color:${e.type==='expense'?'var(--danger)':'#30d158'}">${e.type==='expense'?'−':'+'}${money(e.amt)}</b>
+  $('#entries').innerHTML = list.map((e,i)=>`<li><div>${e.note||NAME[e.type]}
+    <small>${NAME[e.type]}</small></div>
+    <div><b style="color:${COLOR[e.type]}">${e.type==='income'?'+':'−'}${money(e.amt)}</b>
     <button data-i="${i}" aria-label="Delete">✕</button></div></li>`).join('') || '<li><small>No entries yet</small></li>';
 }
 
-/* ---------- stats ---------- */
+/* ---------- shared stats bits ---------- */
+function metricSeg(){
+  return `<div class="seg" id="metricSeg">` + ['expense','income','give'].map(t =>
+    `<button data-m="${t}" class="${metric===t?'on':''}">${NAME[t]}</button>`).join('') + `</div>`;
+}
 function bars(vals, labels, cur){
   const max = Math.max(...vals, 1);
   return `<div class="bars">` + vals.map((v,i) =>
@@ -85,80 +90,102 @@ function bars(vals, labels, cur){
      <div class="col"><u style="height:${v/max*100}%"></u></div><small>${labels[i]}</small></div>`).join('') + `</div>`;
 }
 function delta(cur, prev, what){
-  if(!prev) return cur ? `No spending ${what} to compare with` : 'No spending yet';
+  if(!prev) return cur ? `Nothing ${NAME[metric].toLowerCase()} ${what} to compare with` : `Nothing ${NAME[metric].toLowerCase()} yet`;
   const p = Math.round((cur-prev)/prev*100);
-  return `<b class="${p<=0?'good':'bad'}">${p<=0?'▼':'▲'} ${Math.abs(p)}%</b> ${p<=0?'less':'more'} than ${what}`;
+  const up = p>0, good = metric==='income' ? p>=0 : p<=0;
+  return `<b class="${good?'good':'bad'}">${up?'▲':'▼'} ${Math.abs(p)}%</b> ${up?'more':'less'} than ${what}`;
+}
+function wireMetricSeg(){
+  const s = $('#metricSeg'); if(!s) return;
+  s.onclick = e => { const b = e.target.closest('button'); if(!b) return; metric = b.dataset.m; render(); };
 }
 
+/* ---------- stats ---------- */
 function renderStats(){
-  const today = new Date();
-  // Weekly (Monday start), last 8 weeks
+  const t = metric, today = new Date();
   const ws = new Date(today.getFullYear(), today.getMonth(), today.getDate());
   ws.setDate(ws.getDate() - ((ws.getDay()+6)%7));
   const wVals = [], wLbl = [];
   for(let k=7; k>=0; k--){
     const s = new Date(ws); s.setDate(ws.getDate()-7*k);
-    wVals.push(sumDays(s,7));
+    wVals.push(sumDays(s,7,t));
     wLbl.push(s.toLocaleDateString('en-US',{month:'short',day:'numeric'}).replace(' ','\u00a0'));
   }
   const elapsed = ((today.getDay()+6)%7) + 1;
   const prevWs = new Date(ws); prevWs.setDate(ws.getDate()-7);
-  const wCur = sumDays(ws, elapsed), wPrev = sumDays(prevWs, elapsed);
-  const last4 = wVals.slice(3,7), avg4 = last4.reduce((a,b)=>a+b,0)/4;
+  const wCur = sumDays(ws, elapsed, t), wPrev = sumDays(prevWs, elapsed, t);
+  const avg4 = wVals.slice(3,7).reduce((a,b)=>a+b,0)/4;
 
-  // Monthly, 6 months ending at the viewed month
   const vy = view.getFullYear(), vm = view.getMonth();
   const mVals = [], mLbl = [];
   for(let k=5; k>=0; k--){
     const d = new Date(vy, vm-k, 1);
-    mVals.push(monthSpent(d.getFullYear(), d.getMonth())); mLbl.push(MON[d.getMonth()]);
+    mVals.push(monthSum(d.getFullYear(), d.getMonth(), t)); mLbl.push(MON[d.getMonth()]);
   }
   const isNow = vy===today.getFullYear() && vm===today.getMonth();
   const upTo = isNow ? today.getDate() : 31;
   const pd = new Date(vy, vm-1, 1);
-  const mCur = monthSpent(vy, vm, upTo), mPrev = monthSpent(pd.getFullYear(), pd.getMonth(), upTo);
+  const mCur = monthSum(vy, vm, t, upTo), mPrev = monthSum(pd.getFullYear(), pd.getMonth(), t, upTo);
   const dim = new Date(vy, vm+1, 0).getDate();
   const daily = mCur / (isNow ? today.getDate() : dim);
-  const pace = daily * dim;
   const b = db.budget || 0;
+  const inc = monthSum(vy,vm,'income'), sp = monthSum(vy,vm,'expense'), gv = monthSum(vy,vm,'give');
 
   $('#view-stats').innerHTML = `
-    <div class="panelcard"><h3>This week</h3>
+    ${metricSeg()}
+    <div style="--c:${COLOR[t]}">
+    <div class="panelcard"><h3>THIS WEEK · ${NAME[t].toUpperCase()}</h3>
       <div class="big">${money(wCur)}</div>
       ${bars(wVals, wLbl, 7)}
       <div class="sub">${delta(wCur, wPrev, 'last week (same days)')}</div>
-      <div class="sub">${avg4 ? delta(wCur, avg4/7*elapsed, 'your 4‑week average') : ''}</div></div>
-    <div class="panelcard"><h3>${MON[vm]} ${vy}</h3>
+      ${avg4 ? `<div class="sub">${delta(wCur, avg4/7*elapsed, 'your 4‑week average')}</div>` : ''}
+      ${t==='income' ? '<div class="sub">Weekly view counts income entries only, not your monthly salary.</div>' : ''}</div>
+    <div class="panelcard"><h3>${MON[vm].toUpperCase()} ${vy} · ${NAME[t].toUpperCase()}</h3>
       <div class="big">${money(mCur)}</div>
       ${bars(mVals, mLbl, 5)}
       <div class="sub">${delta(mCur, mPrev, 'last month' + (isNow ? ' (same days)' : ''))}</div></div>
     <div class="mini">
       <div class="card"><span>Daily avg</span><b>${money(daily)}</b></div>
-      <div class="card"><span>${isNow?'On pace for':'Total'}</span><b>${money(isNow?pace:mCur)}</b></div>
-      <div class="card accent"><span>Budget</span><b>${b ? Math.round(mCur/b*100)+'%' : '—'}</b></div>
+      <div class="card"><span>${isNow?'On pace for':'Month total'}</span><b>${money(isNow?daily*dim:mCur)}</b></div>
+      <div class="card"><span>${t==='expense'?'Budget used':'Net'}</span><b>${t==='expense' ? (b?Math.round(mCur/b*100)+'%':'—') : money(inc-sp-gv)}</b></div>
+    </div></div>
+    <div class="card list" style="padding:4px 16px">
+      <div class="lrow"><i class="dot earn"></i><span>Earned</span><b>${money(inc)}</b></div>
+      <div class="lrow"><i class="dot spend"></i><span>Spent</span><b>${money(sp)}</b></div>
+      <div class="lrow"><i class="dot give"></i><span>Given</span><b>${money(gv)}</b></div>
+      <div class="lrow"><span><b>Left</b></span><b>${money(inc-sp-gv)}</b></div>
     </div>`;
+  wireMetricSeg();
 }
 
 /* ---------- year ---------- */
 function renderYear(){
-  const y = view.getFullYear(), b = db.budget || 0;
-  const data = MON.map((_,m) => ({ s: monthSpent(y,m), i: monthIncome(y,m) }));
-  const tS = data.reduce((a,x)=>a+x.s,0), tI = data.reduce((a,x)=>a+x.i,0);
-  const ref = b || Math.max(...data.map(x=>x.s), 1);
-  const active = data.filter(x=>x.s>0).length || 1;
+  const t = metric, y = view.getFullYear(), b = db.budget || 0;
+  const rows = MON.map((_,m) => monthSum(y,m,t));
+  const tI = MON.reduce((a,_,m)=>a+monthSum(y,m,'income'),0);
+  const tS = MON.reduce((a,_,m)=>a+monthSum(y,m,'expense'),0);
+  const tG = MON.reduce((a,_,m)=>a+monthSum(y,m,'give'),0);
+  const useBudget = t==='expense' && b;
+  const ref = useBudget ? b : Math.max(...rows, 1);
+  const total = rows.reduce((a,x)=>a+x,0);
+  const active = rows.filter(x=>x>0).length || 1;
+
   $('#view-year').innerHTML = `
-    <section class="cards">
-      <div class="card"><span>Income</span><b>${money(tI)}</b></div>
-      <div class="card"><span>Spent</span><b>${money(tS)}</b></div>
-      <div class="card accent"><span>Saved</span><b>${money(tI-tS)}</b></div>
-    </section>
-    <div class="panelcard"><h3>${b ? 'Spent vs. monthly budget of ' + money(b) : 'Spent per month'}</h3>
-      <div class="rows" style="margin-top:14px">` +
-      data.map((x,m) => `<button class="mrow" data-m="${m}">
+    <div class="grid2">
+      <div class="card"><div class="k"><i class="dot earn"></i>Earned</div><b>${money(tI)}</b></div>
+      <div class="card"><div class="k"><i class="dot spend"></i>Spent</div><b>${money(tS)}</b></div>
+      <div class="card"><div class="k"><i class="dot give"></i>Given</div><b>${money(tG)}</b></div>
+      <div class="card"><div class="k">Saved</div><b>${money(tI-tS-tG)}</b></div>
+    </div>
+    ${metricSeg()}
+    <div class="panelcard" style="--c:${COLOR[t]}"><h3>${useBudget ? 'SPENT VS. BUDGET OF ' + money(b).toUpperCase() : NAME[t].toUpperCase() + ' PER MONTH'}</h3>
+      <div class="rows">` +
+      rows.map((v,m) => `<button class="mrow" data-m="${m}">
         <span class="lbl">${MON[m]}</span>
-        <span class="track"><div class="fill ${b && x.s>b?'over':''}" style="width:${Math.min(100,x.s/ref*100)}%"></div></span>
-        <span class="val ${b && x.s>b?'bad':''}">${x.s?money(x.s):'—'}</span></button>`).join('') +
-      `</div><div class="sub">Average ${money(tS/active)} per month with spending. Tap a month to open it.</div></div>`;
+        <span class="track"><div class="fill ${useBudget && v>b?'over':''}" style="width:${Math.min(100,v/ref*100)}%"></div></span>
+        <span class="val">${v?money(v):'—'}</span></button>`).join('') +
+      `</div><div class="sub">Average ${money(total/active)} per active month. Tap a month to open it.</div></div>`;
+  wireMetricSeg();
 }
 
 /* ---------- router ---------- */
@@ -201,10 +228,10 @@ $('#saveSettings').onclick = () => {
   save(); render(); $('#settings').classList.add('hidden'); };
 document.querySelectorAll('.sheet').forEach(s => s.addEventListener('click', e => { if(e.target===s) s.classList.add('hidden'); }));
 
-$('#view-year').onclick = e => {
+$('#view-year').addEventListener('click', e => {
   const r = e.target.closest('.mrow'); if(!r) return;
   view.setMonth(+r.dataset.m); tab = 'cal'; render();
-};
+});
 document.querySelector('.tabs').onclick = e => {
   const b = e.target.closest('button'); if(!b) return;
   tab = b.dataset.tab; render(); scrollTo(0,0);
