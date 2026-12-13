@@ -33,6 +33,8 @@
 </div>
 
 <main>
+  <div id="alerts"></div>
+
   <div id="view-cal" class="view">
     <section class="summary">
       <div class="k">Left this month</div>
@@ -122,8 +124,18 @@
     <p class="foot">Monthly income is added on the 1st of every month. "This month only" overrides it for the month you're viewing.</p>
     <div class="group">
       <label class="row"><span>Monthly spending budget</span><input id="budget" type="number" inputmode="decimal" step="0.01" placeholder="0"></label>
+      <label class="row"><span>Weekly spending goal</span><input id="weekGoal" type="number" inputmode="decimal" step="0.01" placeholder="Auto"></label>
       <label class="row"><span>Currency symbol</span><input id="currency" type="text" maxlength="3"></label>
     </div>
+    <p class="foot">Leave the weekly goal empty to use your monthly budget spread across the weeks.</p>
+
+    <div class="seg" id="alertSeg">
+      <button data-alert="on">Alerts On</button>
+      <button data-alert="off">Alerts Off</button>
+    </div>
+    <div class="group"><button class="row" id="notifBtn" style="color:var(--accent)"><span id="notifLabel">Enable Notifications</span></button></div>
+    <p class="foot" id="notifFoot"></p>
+
     <div class="seg" id="themeSeg">
       <button data-theme="auto">Auto</button>
       <button data-theme="light">Light</button>
