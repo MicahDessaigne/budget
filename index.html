@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#7c5cff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+<title>Budget</title>
+</head>
+<body>
+<main>
+  <header>
+    <button id="prev" aria-label="Previous month">‹</button>
+    <h1 id="monthLabel"></h1>
+    <button id="next" aria-label="Next month">›</button>
+    <button id="settingsBtn" aria-label="Settings">⚙︎</button>
+  </header>
+
+  <section class="cards">
+    <div class="card"><span>Income</span><b id="sumIncome"></b></div>
+    <div class="card"><span>Spent</span><b id="sumSpent"></b></div>
+    <div class="card accent"><span>Left</span><b id="sumLeft"></b></div>
+  </section>
+
+  <section class="glass">
+    <div class="week"><i>M</i><i>T</i><i>W</i><i>T</i><i>F</i><i>S</i><i>S</i></div>
+    <div id="grid" class="grid"></div>
+  </section>
+</main>
+
+<!-- Day sheet -->
+<div id="sheet" class="sheet hidden">
+  <div class="panel">
+    <div class="grab"></div>
+    <h2 id="sheetTitle"></h2>
+    <ul id="entries"></ul>
+    <form id="entryForm">
+      <div class="seg" id="typeSeg">
+        <button type="button" data-type="expense" class="on">Spent</button>
+        <button type="button" data-type="income">Earned</button>
+      </div>
+      <input id="amount" type="number" inputmode="decimal" step="0.01" placeholder="Amount" required>
+      <input id="note" type="text" placeholder="Note (optional)">
+      <button class="primary">Add</button>
+    </form>
+    <button class="link" id="closeSheet">Close</button>
+  </div>
+</div>
+
+<!-- Settings sheet -->
+<div id="settings" class="sheet hidden">
+  <div class="panel">
+    <div class="grab"></div>
+    <h2>Settings</h2>
+    <label>Monthly income (this month)
+      <input id="monthlyIncome" type="number" inputmode="decimal" step="0.01" placeholder="0">
+    </label>
+    <label>Currency symbol
+      <input id="currency" type="text" maxlength="3">
+    </label>
+    <label>Appearance</label>
+    <div class="seg" id="themeSeg">
+      <button data-theme="auto">Auto</button>
+      <button data-theme="light">Light</button>
+      <button data-theme="dark">Dark</button>
+    </div>
+    <button class="primary" id="saveSettings">Done</button>
+  </div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
