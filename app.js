@@ -1,7 +1,7 @@
 const $ = s => document.querySelector(s);
 const KEY = 'budget-v1';
 let db = JSON.parse(localStorage.getItem(KEY) || '{}');
-db = Object.assign({income:{}, entries:{}, theme:'auto', cur:'€', budget:0, salary:0, bal:null}, db);
+db = Object.assign({income:{}, entries:{}, theme:'auto', cur:'€', budget:0, salary:0, bal:null, weekGoal:0, alerts:true, notified:{}}, db);
 const save = () => localStorage.setItem(KEY, JSON.stringify(db));
 
 let view = new Date(); view.setDate(1);
@@ -42,6 +42,104 @@ function sumDays(start, n, t){
   let s = 0;
   for(let i=0; i<n; i++){ const d = new Date(start); d.setDate(start.getDate()+i); s += sumOn(keyOf(d), t); }
   return s;
+}
+
+/* ---------- alerts ---------- */
+const pct = (a, b) => Math.round((a-b)/b*100);
+function computeAlerts(){
+  const out = [], now = new Date();
+  const y = now.getFullYear(), m = now.getMonth(), day = now.getDate();
+  const dim = new Date(y,m+1,0).getDate();
+  const ws = new Date(y,m,day); ws.setDate(ws.getDate() - ((ws.getDay()+6)%7));
+  const pws = new Date(ws); pws.setDate(ws.getDate()-7);
+  const wk = keyOf(ws), mk = ymk(y,m), dk = keyOf(now);
+  const elapsed = ((now.getDay()+6)%7) + 1;
+  const pm = new Date(y, m-1, 1);
+
+  const wCur = sumDays(ws, elapsed, 'expense'), wPrev = sumDays(pws, elapsed, 'expense');
+  const mCur = monthSum(y,m,'expense',day), mPrev = monthSum(pm.getFullYear(), pm.getMonth(), 'expense', day);
+  const B = db.budget || 0;
+  const G = db.weekGoal || (B ? B*7/dim : 0);
+
+  // weekly goal
+  if(G > 0){
+    if(wCur >= G) out.push({id:`wk-over-${wk}`, level:'danger', title:'Stop spending this week',
+      body:`You've spent ${money(wCur)} — ${wCur>G ? money(wCur-G)+' over' : 'right at'} your weekly goal of ${money(G)}.`});
+    else if(wCur >= G*0.8) out.push({id:`wk-80-${wk}`, level:'warn', title:'Almost at your weekly goal',
+      body:`${money(wCur)} of ${money(G)} spent. Only ${money(G-wCur)} left this week.`});
+  }
+  // monthly budget
+  if(B > 0){
+    if(mCur >= B) out.push({id:`mo-over-${mk}`, level:'danger', title:'Stop spending this month',
+      body:`You've spent ${money(mCur)} — ${mCur>B ? money(mCur-B)+' over' : 'right at'} your monthly budget of ${money(B)}.`});
+    else if(mCur >= B*0.8) out.push({id:`mo-80-${mk}`, level:'warn', title:'Almost at your monthly budget',
+      body:`${money(mCur)} of ${money(B)} spent. ${money(B-mCur)} left for the rest of the month.`});
+    else if(day >= 7 && mCur/day*dim > B*1.1) out.push({id:`mo-pace-${mk}`, level:'warn', title:'On pace to overspend',
+      body:`At this rate you'll spend about ${money(mCur/day*dim)} this month, above your ${money(B)} budget.`});
+  }
+  // compared with last week / last month (same point in time)
+  if(wPrev > 0 && wCur > wPrev*1.25 && elapsed >= 2) out.push({id:`wk-prev-${wk}`, level:'warn', title:'Spending more than last week',
+    body:`${pct(wCur,wPrev)}% more than this point last week (${money(wCur)} vs ${money(wPrev)}).`});
+  if(mPrev > 0 && mCur > mPrev*1.25 && day >= 5) out.push({id:`mo-prev-${mk}`, level:'warn', title:'Spending more than last month',
+    body:`${pct(mCur,mPrev)}% more than this point last month (${money(mCur)} vs ${money(mPrev)}).`});
+
+  // encouragement, only when nothing is wrong
+  if(!out.length){
+    if(wPrev > 0 && wCur <= wPrev*0.8 && elapsed >= 2) out.push({id:`good-wk-${wk}`, level:'good', title:'Great week so far',
+      body:`You're spending ${Math.abs(pct(wCur,wPrev))}% less than this point last week. Keep it up!`});
+    else if(mPrev > 0 && mCur <= mPrev*0.8 && day >= 5) out.push({id:`good-mo-${mk}`, level:'good', title:'Nice month so far',
+      body:`${Math.abs(pct(mCur,mPrev))}% less spent than this point last month. Well done!`});
+    else if(B > 0 && mCur < B*0.5 && day >= 15) out.push({id:`good-half-${mk}`, level:'good', title:'Ahead of your budget',
+      body:`Past the middle of the month and under half your budget. Keep going!`});
+    else if(B > 0 || G > 0) out.push({id:`good-track-${dk}`, level:'good', title:"You're on track",
+      body:`Your spending is within your goals. Nice and steady.`});
+  }
+  const rank = {danger:0, warn:1, good:2};
+  return out.sort((a,b) => rank[a.level]-rank[b.level]);
+}
+function renderAlerts(){
+  const el = $('#alerts');
+  if(!db.alerts || !(tab==='cal' || tab==='stats')){ el.innerHTML = ''; return; }
+  const list = computeAlerts().slice(0,3);
+  el.innerHTML = list.length ? `<ul class="group alertlist">` + list.map(a =>
+    `<li class="row alert ${a.level}"><i class="abar"></i><span><b>${a.title}</b><small>${a.body}</small></span></li>`).join('') + `</ul>` : '';
+}
+const canNotify = () => 'Notification' in window && Notification.permission === 'granted';
+async function sysNotify(title, body, tag){
+  if(!canNotify()) return;
+  try{
+    const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : null;
+    if(reg) reg.showNotification(title, {body, tag, icon:'icons/icon-192.png', badge:'icons/icon-192.png'});
+    else new Notification(title, {body, tag});
+  }catch(e){}
+}
+function notifyNew(){
+  if(!db.alerts || !canNotify()) return;
+  let n = 0, changed = false;
+  computeAlerts().forEach(a => {
+    if(db.notified[a.id]) return;
+    db.notified[a.id] = 1; changed = true;
+    if(n++ < 2) sysNotify(a.title, a.body, a.id);
+  });
+  if(changed){
+    const ks = Object.keys(db.notified);
+    if(ks.length > 80) ks.slice(0, ks.length-80).forEach(k => delete db.notified[k]);
+    save();
+  }
+}
+function updateNotifUI(){
+  const lbl = $('#notifLabel'), foot = $('#notifFoot');
+  document.querySelectorAll('#alertSeg button').forEach(b => b.classList.toggle('on', (b.dataset.alert==='on') === !!db.alerts));
+  let msg = "Alerts show in the app and as notifications whenever you open it or add an entry. A static app can't wake itself while it's closed.";
+  if(!('Notification' in window)){
+    lbl.textContent = 'Notifications Not Available';
+    msg = 'On iPhone, add this app to your Home Screen (Share → Add to Home Screen) and open it from there to enable notifications. ' + msg;
+  } else if(Notification.permission === 'granted') lbl.textContent = 'Send a Test Notification';
+  else if(Notification.permission === 'denied'){
+    lbl.textContent = 'Notifications Blocked';
+    msg = 'Turn them back on in your device settings for this app. ' + msg;
+  } else lbl.textContent = 'Enable Notifications';
+  foot.textContent = msg;
 }
 
 /* ---------- balance ---------- */
@@ -293,6 +391,7 @@ function render(){
   if(tab==='bal') renderBal();
   if(tab==='stats') renderStats();
   if(tab==='year') renderYear();
+  renderAlerts();
   $('#title').textContent = tab==='bal' ? 'Balance'
     : tab==='year' ? view.getFullYear()
     : view.toLocaleDateString('en-US',{month:'long'});
@@ -323,12 +422,12 @@ $('#saveEntry').onclick = () => {
   const entry = {type, amt, note:$('#note').value.trim()};
   const list = (db.entries[sel] ||= []);
   if(editing!==null) list[editing] = entry; else list.push(entry);
-  save(); closeSheets(); render();
+  save(); closeSheets(); render(); notifyNew();
 };
 $('#delEntry').onclick = () => {
   db.entries[sel].splice(editing,1);
   if(!db.entries[sel].length) delete db.entries[sel];
-  save(); closeSheets(); render();
+  save(); closeSheets(); render(); notifyNew();
 };
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = closeSheets);
 document.querySelectorAll('.sheet').forEach(s => s.addEventListener('click', e => { if(e.target===s) closeSheets(); }));
@@ -350,17 +449,33 @@ $('#settingsBtn').onclick = () => {
   $('#monthOverride').value = db.income[ymk(view.getFullYear(), view.getMonth())] || '';
   $('#ovLabel').textContent = `Only ${view.toLocaleDateString('en-US',{month:'short',year:'numeric'})}`;
   $('#budget').value = db.budget || '';
-  $('#currency').value = db.cur; applyTheme();
+  $('#weekGoal').value = db.weekGoal || '';
+  $('#currency').value = db.cur; applyTheme(); updateNotifUI();
   openSheet('#settings');
 };
 $('#themeSeg').onclick = e => { const b = e.target.closest('button'); if(!b) return; db.theme = b.dataset.theme; save(); applyTheme(); };
+$('#alertSeg').onclick = e => {
+  const b = e.target.closest('button'); if(!b) return;
+  db.alerts = b.dataset.alert === 'on'; save(); updateNotifUI();
+};
+$('#notifBtn').onclick = async () => {
+  if(!('Notification' in window)) return;
+  if(Notification.permission === 'default'){
+    try{ await Notification.requestPermission(); }catch(e){}
+    updateNotifUI();
+    if(canNotify()) sysNotify('Notifications on', "You'll get spending alerts and encouragement here.", 'welcome');
+  } else if(canNotify()){
+    sysNotify('Budget', 'Test notification — alerts are working.', 'test');
+  }
+};
 $('#saveSettings').onclick = () => {
   db.salary = parseFloat($('#salary').value) || 0;
   const k = ymk(view.getFullYear(), view.getMonth()), o = parseFloat($('#monthOverride').value);
   if(o > 0) db.income[k] = o; else delete db.income[k];
   db.budget = parseFloat($('#budget').value) || 0;
+  db.weekGoal = parseFloat($('#weekGoal').value) || 0;
   db.cur = $('#currency').value || '€';
-  save(); closeSheets(); render();
+  save(); closeSheets(); render(); notifyNew();
 };
 
 /* balance */
@@ -388,5 +503,10 @@ document.querySelector('.tabs').onclick = e => {
   tab = b.dataset.tab; render(); scrollTo(0,0);
 };
 
-setSelForView(); applyTheme(); render();
+/* re-check alerts whenever the app comes back to the foreground */
+document.addEventListener('visibilitychange', () => {
+  if(!document.hidden){ render(); notifyNew(); }
+});
+
+setSelForView(); applyTheme(); render(); notifyNew();
 if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
