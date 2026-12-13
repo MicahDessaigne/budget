@@ -1,4 +1,4 @@
-const CACHE = 'budget-v3';
+const CACHE = 'budget-v4';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); });
 self.addEventListener('activate', e => e.waitUntil(
