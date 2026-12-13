@@ -13,11 +13,12 @@ body{margin:0;background:var(--bg);color:var(--text);
   background-image:radial-gradient(circle at 15% -10%,color-mix(in srgb,var(--accent) 28%,transparent),transparent 45%),
                    radial-gradient(circle at 100% 0,color-mix(in srgb,var(--accent2) 22%,transparent),transparent 40%);
   background-attachment:fixed;min-height:100vh}
-main{max-width:480px;margin:auto;padding:16px}
+main{max-width:480px;margin:auto;padding:16px 16px 100px}
 header{display:flex;align-items:center;gap:8px;margin-bottom:12px}
 header h1{flex:1;text-align:center;font-size:20px;margin:0;font-weight:700;letter-spacing:-.3px}
 header button{background:var(--card);backdrop-filter:blur(20px);border:0;color:var(--accent);
   width:36px;height:36px;border-radius:50%;font-size:20px;cursor:pointer}
+.view.hidden{display:none}
 .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
 .card{background:var(--card);backdrop-filter:blur(20px);border-radius:18px;padding:12px;
   display:flex;flex-direction:column;gap:4px;border:1px solid var(--line)}
@@ -37,6 +38,8 @@ header button{background:var(--card);backdrop-filter:blur(20px);border:0;color:v
 .day.today .n{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;
   width:26px;height:26px;border-radius:50%;display:grid;place-items:center}
 .day.empty{visibility:hidden}
+
+/* sheets */
 .sheet{position:fixed;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:flex-end;z-index:10;
   transition:opacity .25s}
 .sheet.hidden{opacity:0;pointer-events:none}
@@ -61,3 +64,39 @@ input:focus{border-color:var(--accent)}
 .primary{border:0;color:#fff;font:inherit;font-weight:700;padding:14px;border-radius:14px;cursor:pointer;
   background:linear-gradient(135deg,var(--accent),var(--accent2))}
 .link{background:none;border:0;color:var(--accent);font:inherit;width:100%;padding:12px;cursor:pointer}
+
+/* tab bar */
+.tabs{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom));
+  display:flex;gap:4px;padding:6px;border-radius:26px;background:var(--card);
+  backdrop-filter:blur(30px) saturate(180%);border:1px solid var(--line);
+  box-shadow:0 8px 30px rgba(0,0,0,.18);z-index:5}
+.tabs button{border:0;background:none;color:var(--muted);font:inherit;font-size:11px;font-weight:600;
+  padding:8px 22px;border-radius:20px;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer}
+.tabs button span{font-size:16px}
+.tabs button.on{color:#fff;background:linear-gradient(135deg,var(--accent),var(--accent2))}
+
+/* stats + year */
+.panelcard{background:var(--card);backdrop-filter:blur(24px);border:1px solid var(--line);
+  border-radius:22px;padding:16px;margin-bottom:14px}
+.panelcard h3{margin:0 0 2px;font-size:13px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.5px}
+.big{font-size:22px;font-weight:700;letter-spacing:-.4px;margin:4px 0 14px}
+.sub{font-size:13px;color:var(--muted);margin-top:10px}
+.good{color:#30d158}.bad{color:var(--danger)}
+
+.bars{display:flex;gap:6px;height:150px}
+.bar{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
+.bar em{font-size:9px;font-style:normal;color:var(--muted);height:11px}
+.bar .col{flex:1;width:100%;display:flex;align-items:flex-end}
+.bar u{display:block;width:100%;background:var(--line);border-radius:7px;min-height:3px;transition:height .4s}
+.bar.cur u{background:linear-gradient(180deg,var(--accent2),var(--accent))}
+.bar small{font-size:10px;color:var(--muted);white-space:nowrap}
+
+.rows{display:flex;flex-direction:column;gap:12px}
+.mrow{display:grid;grid-template-columns:34px 1fr auto;align-items:center;gap:10px;
+  background:none;border:0;color:var(--text);font:inherit;padding:0;cursor:pointer;text-align:left}
+.mrow .lbl{font-weight:600;font-size:14px}
+.mrow .track{height:10px;background:var(--line);border-radius:5px;overflow:hidden}
+.mrow .fill{height:100%;border-radius:5px;background:linear-gradient(90deg,var(--accent),var(--accent2))}
+.mrow .fill.over{background:var(--danger)}
+.mrow .val{font-size:13px;font-weight:600;min-width:64px;text-align:right}
+.mini{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
