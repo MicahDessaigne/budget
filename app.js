@@ -6,6 +6,7 @@ const save = () => localStorage.setItem(KEY, JSON.stringify(db));
 
 let view = new Date(); view.setDate(1);
 let sel = null, type = 'expense', tab = 'cal', metric = 'expense', editing = null;
+let calendarDirection = 1, calendarShouldAnimate = false;
 
 const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const NAME = {expense:'Spent', income:'Earned', give:'Given'};
@@ -61,14 +62,12 @@ function computeAlerts(){
   const B = db.budget || 0;
   const G = db.weekGoal || (B ? B*7/dim : 0);
 
-  // weekly goal
   if(G > 0){
     if(wCur >= G) out.push({id:`wk-over-${wk}`, level:'danger', title:'Stop spending this week',
       body:`You've spent ${money(wCur)} — ${wCur>G ? money(wCur-G)+' over' : 'right at'} your weekly goal of ${money(G)}.`});
     else if(wCur >= G*0.8) out.push({id:`wk-80-${wk}`, level:'warn', title:'Almost at your weekly goal',
       body:`${money(wCur)} of ${money(G)} spent. Only ${money(G-wCur)} left this week.`});
   }
-  // monthly budget
   if(B > 0){
     if(mCur >= B) out.push({id:`mo-over-${mk}`, level:'danger', title:'Stop spending this month',
       body:`You've spent ${money(mCur)} — ${mCur>B ? money(mCur-B)+' over' : 'right at'} your monthly budget of ${money(B)}.`});
@@ -77,13 +76,11 @@ function computeAlerts(){
     else if(day >= 7 && mCur/day*dim > B*1.1) out.push({id:`mo-pace-${mk}`, level:'warn', title:'On pace to overspend',
       body:`At this rate you'll spend about ${money(mCur/day*dim)} this month, above your ${money(B)} budget.`});
   }
-  // compared with last week / last month (same point in time)
   if(wPrev > 0 && wCur > wPrev*1.25 && elapsed >= 2) out.push({id:`wk-prev-${wk}`, level:'warn', title:'Spending more than last week',
     body:`${pct(wCur,wPrev)}% more than this point last week (${money(wCur)} vs ${money(wPrev)}).`});
   if(mPrev > 0 && mCur > mPrev*1.25 && day >= 5) out.push({id:`mo-prev-${mk}`, level:'warn', title:'Spending more than last month',
     body:`${pct(mCur,mPrev)}% more than this point last month (${money(mCur)} vs ${money(mPrev)}).`});
 
-  // encouragement, only when nothing is wrong
   if(!out.length){
     if(wPrev > 0 && wCur <= wPrev*0.8 && elapsed >= 2) out.push({id:`good-wk-${wk}`, level:'good', title:'Great week so far',
       body:`You're spending ${Math.abs(pct(wCur,wPrev))}% less than this point last week. Keep it up!`});
@@ -174,7 +171,6 @@ function renderBal(){
       <button class="primary" id="setBal">Set Starting Balance</button>`;
     return;
   }
-  // month-end history
   const pts = [];
   for(let k=5; k>=0; k--){
     const d = new Date(today.getFullYear(), today.getMonth()-k, 1);
@@ -216,9 +212,11 @@ function setSelForView(){
   sel = (t.getFullYear()===view.getFullYear() && t.getMonth()===view.getMonth())
     ? keyOf(t) : ymd(view.getFullYear(), view.getMonth(), 1);
 }
+
 function renderCal(){
   const y = view.getFullYear(), m = view.getMonth();
   const inc = monthSum(y,m,'income'), sp = monthSum(y,m,'expense'), gv = monthSum(y,m,'give');
+
   $('#sumLeft').textContent = money(inc - sp - gv);
   $('#sumIncome').textContent = money(inc);
   $('#sumSpent').textContent = money(sp);
@@ -227,19 +225,43 @@ function renderCal(){
   const offset = (new Date(y,m,1).getDay()+6)%7;
   const days = new Date(y,m+1,0).getDate();
   const tk = keyOf(new Date());
+
   let html = '<span class="day empty"></span>'.repeat(offset);
+
   for(let d=1; d<=days; d++){
     const k = ymd(y,m,d);
     const dots = ['expense','income','give'].filter(t => sumOn(k,t) > 0)
       .map(t => `<i style="background:${COLOR[t]}"></i>`).join('');
+
     html += `<button class="day ${k===tk?'today':''} ${k===sel?'sel':''}" data-k="${k}">
       <span class="n">${d}</span><span class="dots">${dots}</span></button>`;
   }
+
   const trail = (7 - (offset+days)%7) % 7;
   html += '<span class="day empty"></span>'.repeat(trail);
-  $('#grid').innerHTML = html;
+
+  const grid = $('#grid');
+  grid.innerHTML = html;
+
+  if(calendarShouldAnimate){
+    grid.classList.remove('calendar-enter-next', 'calendar-enter-prev');
+    void grid.offsetWidth;
+    grid.classList.add(calendarDirection > 0 ? 'calendar-enter-next' : 'calendar-enter-prev');
+
+    ['#sumLeft', '#sumIncome', '#sumSpent', '#sumGive'].forEach(selector => {
+      const element = $(selector);
+      if(!element) return;
+      element.classList.remove('calendar-total-change');
+      void element.offsetWidth;
+      element.classList.add('calendar-total-change');
+    });
+
+    calendarShouldAnimate = false;
+  }
+
   renderDay();
 }
+
 function renderDay(){
   const list = db.entries[sel] || [];
   $('#dayTitle').textContent = longDate(sel);
@@ -401,9 +423,13 @@ function render(){
   $('#addBtn').hidden = tab!=='cal';
   $('#arrows').hidden = tab==='bal';
 }
+
 function shift(n){
+  calendarDirection = n > 0 ? 1 : -1;
+  calendarShouldAnimate = tab === 'cal';
   view.setMonth(view.getMonth() + n*(tab==='year' ? 12 : 1));
-  setSelForView(); render();
+  setSelForView();
+  render();
 }
 
 /* ---------- events ---------- */
