@@ -1,4 +1,3 @@
-
 :root{
   --bg:#f2f2f7; --card:#ffffff; --text:#000; --muted:#8e8e93;
   --line:rgba(60,60,67,.18); --fill:rgba(120,120,128,.12);
@@ -434,4 +433,105 @@ button:focus-visible{
   #sheet .panel{padding-left:14px;padding-right:14px}
   #sheet #amount{font-size:23px}
   #sheet .group .row{padding-left:13px;padding-right:13px}
+}
+
+/* ---------- category picker and monthly breakdown ---------- */
+#sheet .category-row select{
+  flex:1;
+  min-width:0;
+  max-width:65%;
+  border:0;
+  outline:0;
+  appearance:none;
+  -webkit-appearance:none;
+  background:transparent;
+  color:var(--accent);
+  text-align:right;
+  text-align-last:right;
+  font:500 16px -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;
+  padding:7px 18px 7px 4px;
+  border-radius:8px;
+  background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);
+  background-position:calc(100% - 7px) 50%,calc(100% - 3px) 50%;
+  background-size:4px 4px,4px 4px;
+  background-repeat:no-repeat;
+}
+#sheet .category-row select:focus{color:var(--accent)}
+.category-card{overflow:hidden}
+.category-rows{display:flex;flex-direction:column;gap:17px;margin-top:16px}
+.category-item{min-width:0}
+.category-meta{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px}
+.category-meta span{font-weight:550;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.category-meta b{font-size:14px;font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap}
+.category-track{height:8px;margin-top:8px;background:var(--fill);border-radius:8px;overflow:hidden}
+.category-fill{height:100%;min-width:3px;border-radius:8px;background:var(--c,var(--accent));animation:category-fill-in .65s cubic-bezier(.22,1,.36,1) both;transform-origin:left}
+.category-share{font-size:11px;color:var(--muted);margin-top:4px}
+
+/* ---------- refined motion pass ---------- */
+:root{
+  --ease-ios:cubic-bezier(.22,1,.36,1);
+  --ease-spring:cubic-bezier(.2,.9,.25,1.12);
+}
+body,.topbar,.tabs,.summary,.alertlist,.group,.panelcard,.grid2 .tile,.mini .tile,.balhero{
+  transition:background-color 280ms ease,color 280ms ease,border-color 280ms ease,box-shadow 280ms ease;
+}
+.view:not(.hidden){animation:view-enter-premium 380ms var(--ease-ios) both}
+@keyframes view-enter-premium{
+  from{opacity:0;transform:translate3d(0,10px,0) scale(.994)}
+  to{opacity:1;transform:translate3d(0,0,0) scale(1)}
+}
+.sheet{
+  visibility:visible;
+  background:rgba(0,0,0,.34);
+  backdrop-filter:blur(7px) saturate(115%);
+  -webkit-backdrop-filter:blur(7px) saturate(115%);
+  transition:opacity 300ms ease,background-color 300ms ease,backdrop-filter 300ms ease,-webkit-backdrop-filter 300ms ease,visibility 300ms;
+}
+.sheet.hidden{
+  visibility:hidden;
+  opacity:0;
+  background:rgba(0,0,0,0);
+  backdrop-filter:blur(0);
+  -webkit-backdrop-filter:blur(0);
+  transition-delay:0s,0s,0s,0s,300ms;
+}
+.panel{
+  transform:translate3d(0,0,0);
+  transform-origin:center bottom;
+  box-shadow:0 -18px 54px rgba(0,0,0,.16);
+  transition:transform 460ms var(--ease-ios),box-shadow 360ms ease;
+  will-change:transform;
+}
+.sheet.hidden .panel{transform:translate3d(0,105%,0) scale(.985);box-shadow:0 -4px 18px rgba(0,0,0,0)}
+.sheet:not(.hidden) .sbar,.sheet:not(.hidden) .sdate,.sheet:not(.hidden) .seg,.sheet:not(.hidden) .panel > .group{
+  animation:sheet-content-enter 360ms var(--ease-ios) both;
+}
+.sheet:not(.hidden) .sdate{animation-delay:25ms}
+.sheet:not(.hidden) .seg{animation-delay:45ms}
+.sheet:not(.hidden) .panel > .group{animation-delay:65ms}
+@keyframes sheet-content-enter{from{opacity:0;transform:translate3d(0,8px,0)}to{opacity:1;transform:translate3d(0,0,0)}}
+button{ -webkit-tap-highlight-color:transparent; }
+button:active{transform:scale(.965)}
+.primary{box-shadow:0 5px 14px color-mix(in srgb,var(--accent) 22%,transparent);transition:transform 220ms var(--ease-spring),filter 180ms ease,box-shadow 220ms ease}
+.primary:active{transform:scale(.975);filter:brightness(.96);box-shadow:0 2px 7px color-mix(in srgb,var(--accent) 18%,transparent)}
+.seg button{transition:background-color 220ms ease,color 220ms ease,box-shadow 240ms var(--ease-ios),transform 220ms var(--ease-spring)}
+.seg button:active{transform:scale(.96)}
+.seg button.on{transform:scale(1.015);box-shadow:0 2px 7px rgba(0,0,0,.11)}
+.day .n{transition:background-color 260ms var(--ease-ios),color 220ms ease,transform 260ms var(--ease-spring)}
+.day.sel .n{transform:scale(1.055)}
+.day:active .n{transform:scale(.88)}
+.tabs button{transition:color 220ms ease,transform 240ms var(--ease-spring),opacity 180ms ease}
+.tabs button.on{transform:translateY(-2px)}
+.tabs button svg{transition:transform 260ms var(--ease-spring)}
+.tabs button.on svg{transform:scale(1.07)}
+#dayList .row{animation:row-enter-premium 300ms var(--ease-ios) both}
+#dayList .row:nth-child(2){animation-delay:30ms}
+#dayList .row:nth-child(3){animation-delay:60ms}
+#dayList .row:nth-child(4){animation-delay:90ms}
+#dayList .row:nth-child(5){animation-delay:120ms}
+@keyframes row-enter-premium{from{opacity:0;transform:translate3d(0,7px,0)}to{opacity:1;transform:translate3d(0,0,0)}}
+@keyframes category-fill-in{from{transform:scaleX(.15);opacity:.55}to{transform:scaleX(1);opacity:1}}
+#sheet .group .row:focus-within{background:color-mix(in srgb,var(--accent) 5%,var(--card));transition:background-color 200ms ease}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;transition-delay:0ms!important}
 }
