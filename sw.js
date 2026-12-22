@@ -1,5 +1,4 @@
-
-const CACHE = 'budget-v6';
+const CACHE = 'budget-v7';
 
 const FILES = [
   './',
