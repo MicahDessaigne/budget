@@ -1,10 +1,11 @@
-const CACHE = 'budget-v7';
+const CACHE = 'budget-v8';
 
 const FILES = [
   './',
   'index.html',
   'style.css',
   'app.js',
+  'accounts.js',
   'manifest.webmanifest'
 ];
 
