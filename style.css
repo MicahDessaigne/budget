@@ -1,3 +1,4 @@
+
 :root{
   --bg:#f2f2f7; --card:#ffffff; --text:#000; --muted:#8e8e93;
   --line:rgba(60,60,67,.18); --fill:rgba(120,120,128,.12);
@@ -321,4 +322,116 @@ button:focus-visible{
     animation-iteration-count:1!important;
     transition-duration:.01ms!important;
   }
+}
+
+/* ---------- transaction entry sheet refinement ---------- */
+#sheet .panel{
+  padding-top:8px;
+  padding-left:18px;
+  padding-right:18px;
+  padding-bottom:calc(28px + env(safe-area-inset-bottom));
+  overscroll-behavior:contain;
+  scroll-padding-bottom:32px;
+}
+#sheet .grab{
+  margin-top:1px;
+  margin-bottom:10px;
+}
+#sheet .sbar{
+  height:48px;
+  margin-bottom:2px;
+}
+#sheet .sbar b{
+  font-size:17px;
+  letter-spacing:-.2px;
+}
+#sheet .sbar .txt{
+  min-width:68px;
+  font-size:16px;
+}
+#sheet .sbar .strong{
+  font-weight:700;
+}
+#sheet .sdate{
+  margin:0 0 16px;
+  font-size:13px;
+  letter-spacing:.1px;
+}
+#sheet .seg{
+  gap:2px;
+  padding:3px;
+  border-radius:11px;
+  margin-bottom:16px;
+}
+#sheet .seg button{
+  min-height:36px;
+  padding:8px 5px;
+  border-radius:8px;
+  font-size:14px;
+  font-weight:600;
+}
+#sheet #typeSeg button[data-type="expense"].on{color:var(--spend)}
+#sheet #typeSeg button[data-type="income"].on{color:var(--earn)}
+#sheet #typeSeg button[data-type="give"].on{color:var(--give)}
+#sheet .group{
+  border-radius:13px;
+  margin-bottom:14px;
+}
+#sheet .group .row{
+  min-height:58px;
+  padding:11px 15px;
+  gap:16px;
+}
+#sheet .group .row span{
+  font-size:16px;
+  font-weight:500;
+}
+#sheet #amount{
+  min-height:34px;
+  width:58%;
+  font-size:25px;
+  line-height:1.15;
+  font-weight:650;
+  letter-spacing:-.7px;
+  font-variant-numeric:tabular-nums;
+}
+#sheet #amount::placeholder{
+  opacity:.45;
+}
+#sheet #note{
+  width:65%;
+  font-size:16px;
+  text-align:right;
+}
+#sheet #amount:focus,
+#sheet #note:focus{
+  color:var(--accent);
+}
+#sheet .group .row:focus-within{
+  background:color-mix(in srgb,var(--accent) 5%,var(--card));
+}
+#sheet #delGroup{
+  margin-top:20px;
+}
+#sheet #delGroup .row{
+  min-height:50px;
+  font-size:16px;
+  font-weight:600;
+}
+#sheet .primary{
+  min-height:52px;
+  box-shadow:0 5px 14px color-mix(in srgb,var(--accent) 22%,transparent);
+}
+#sheet .seg button:active{
+  transform:scale(.97);
+}
+#sheet .sbar button:focus-visible,
+#sheet .seg button:focus-visible{
+  outline:2px solid var(--accent);
+  outline-offset:2px;
+}
+@media(max-width:380px){
+  #sheet .panel{padding-left:14px;padding-right:14px}
+  #sheet #amount{font-size:23px}
+  #sheet .group .row{padding-left:13px;padding-right:13px}
 }
