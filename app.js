@@ -11,6 +11,11 @@ let calendarDirection = 1, calendarShouldAnimate = false;
 const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const NAME = {expense:'Spent', income:'Earned', give:'Given'};
 const COLOR = {expense:'var(--spend)', income:'var(--earn)', give:'var(--give)'};
+const CATEGORIES = {
+  expense: ['Food & Drinks','Transport','Shopping','Entertainment','Bills','Housing','Health','Education','Travel','Other'],
+  income: ['Salary','Allowance','Gift','Refund','Side income','Other'],
+  give: ['Charity','Gifts','Helping someone','Other']
+};
 const ymk = (y,m) => `${y}-${String(m+1).padStart(2,'0')}`;
 const ymd = (y,m,d) => `${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
 const keyOf = d => ymd(d.getFullYear(), d.getMonth(), d.getDate());
@@ -268,7 +273,7 @@ function renderDay(){
   const net = list.reduce((a,e)=>a + (e.type==='income'?e.amt:-e.amt), 0);
   $('#dayNet').textContent = list.length ? money(net) : '';
   $('#dayList').innerHTML = list.map((e,i) => `<li class="row" data-i="${i}" style="cursor:pointer">
-      <span><i class="dot" style="background:${COLOR[e.type]}"></i>&nbsp; ${e.note || NAME[e.type]}<small>${NAME[e.type]}</small></span>
+      <span><i class="dot" style="background:${COLOR[e.type]}"></i>&nbsp; ${e.note || NAME[e.type]}<small>${NAME[e.type]} · ${e.category || 'Other'}</small></span>
       <b style="color:${COLOR[e.type]}">${e.type==='income'?'+':'−'}${money(e.amt).replace('−','')}</b></li>`).join('')
     || '<li class="row empty-row">No entries</li>';
 }
@@ -276,14 +281,21 @@ function renderDay(){
 /* ---------- entry sheet ---------- */
 function openSheet(id){ $(id).classList.remove('hidden'); }
 function closeSheets(){ document.querySelectorAll('.sheet').forEach(s => s.classList.add('hidden')); document.activeElement && document.activeElement.blur(); }
-function setType(t){
+function updateCategoryOptions(selected = ''){
+  const options = CATEGORIES[type] || ['Other'];
+  const select = $('#category');
+  select.innerHTML = options.map(name => `<option value="${name}">${name}</option>`).join('');
+  select.value = options.includes(selected) ? selected : (options[0] || 'Other');
+}
+function setType(t, selectedCategory = ''){
   type = t;
   document.querySelectorAll('#typeSeg button').forEach(x => x.classList.toggle('on', x.dataset.type===t));
+  updateCategoryOptions(selectedCategory);
 }
 function openEntry(i = null){
   editing = i;
   const e = i!==null ? db.entries[sel][i] : null;
-  setType(e ? e.type : 'expense');
+  setType(e ? e.type : 'expense', e ? (e.category || 'Other') : 'Food & Drinks');
   $('#amount').value = e ? e.amt : '';
   $('#note').value = e ? e.note : '';
   $('#entryTitle').textContent = e ? 'Edit' : 'New';
@@ -315,6 +327,34 @@ function delta(cur, prev, what){
 function wireMetricSeg(){
   const s = $('#metricSeg'); if(!s) return;
   s.onclick = e => { const b = e.target.closest('button'); if(!b) return; metric = b.dataset.m; render(); };
+}
+
+/* ---------- category insights ---------- */
+function categoryTotals(year, month, entryType){
+  const totals = {};
+  const days = new Date(year, month + 1, 0).getDate();
+  for(let day=1; day<=days; day++){
+    const entries = db.entries[ymd(year, month, day)] || [];
+    entries.forEach(entry => {
+      if(entry.type !== entryType) return;
+      const category = entry.category || 'Other';
+      totals[category] = (totals[category] || 0) + entry.amt;
+    });
+  }
+  return Object.entries(totals).sort((a,b) => b[1]-a[1]);
+}
+function categoryBreakdown(year, month, entryType){
+  const rows = categoryTotals(year, month, entryType);
+  if(!rows.length) return `<div class="panelcard category-card"><h3>CATEGORY BREAKDOWN</h3><div class="sub">No ${NAME[entryType].toLowerCase()} entries in this month yet.</div></div>`;
+  const max = Math.max(...rows.map(row => row[1]), 1);
+  const total = rows.reduce((sum,row) => sum + row[1], 0);
+  return `<div class="panelcard category-card"><h3>BY CATEGORY · ${NAME[entryType].toUpperCase()}</h3>
+    ${entryType==='income' ? '<div class="sub">Shows individual income entries. Monthly income from Settings is not assigned to a category.</div>' : ''}
+    <div class="category-rows">${rows.map(([name,value]) => `<div class="category-item">
+      <div class="category-meta"><span>${name}</span><b>${money(value)}</b></div>
+      <div class="category-track"><div class="category-fill" style="width:${value/max*100}%"></div></div>
+      <div class="category-share">${total ? Math.round(value/total*100) : 0}% of ${NAME[entryType].toLowerCase()}</div>
+    </div>`).join('')}</div></div>`;
 }
 
 /* ---------- stats ---------- */
@@ -366,6 +406,7 @@ function renderStats(){
       <div class="tile"><span>${isNow?'On pace for':'Month total'}</span><b>${money(isNow?daily*dim:mCur)}</b></div>
       <div class="tile"><span>${t==='expense'?'Budget used':'Net'}</span><b>${t==='expense' ? (b?Math.round(mCur/b*100)+'%':'—') : money(inc-sp-gv)}</b></div>
     </div></div>
+    ${categoryBreakdown(vy, vm, t)}
     <ul class="group">
       <li class="row"><span><i class="dot earn"></i>&nbsp; Earned</span><b>${money(inc)}</b></li>
       <li class="row"><span><i class="dot spend"></i>&nbsp; Spent</span><b>${money(sp)}</b></li>
@@ -441,11 +482,11 @@ $('#dayList').onclick = e => { const r = e.target.closest('li[data-i]'); if(r) o
 $('#addBtn').onclick = () => openEntry();
 $('#todayBtn').onclick = () => { view = new Date(); view.setDate(1); setSelForView(); render(); };
 $('#yearLink').onclick = () => { tab = 'year'; render(); scrollTo(0,0); };
-$('#typeSeg').onclick = e => { const b = e.target.closest('button'); if(b) setType(b.dataset.type); };
+$('#typeSeg').onclick = e => { const b = e.target.closest('button'); if(b && b.dataset.type) setType(b.dataset.type); };
 $('#saveEntry').onclick = () => {
   const amt = parseFloat($('#amount').value);
   if(!(amt > 0)){ $('#amount').focus(); return; }
-  const entry = {type, amt, note:$('#note').value.trim()};
+  const entry = {type, amt, note:$('#note').value.trim(), category:$('#category').value || 'Other'};
   const list = (db.entries[sel] ||= []);
   if(editing!==null) list[editing] = entry; else list.push(entry);
   save(); closeSheets(); render(); notifyNew();
